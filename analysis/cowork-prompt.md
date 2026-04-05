@@ -1,27 +1,16 @@
 # Component 2 — Claude Analysis via Cowork / Claude Desktop
 
-This document contains:
-1. The Cowork task configuration
-2. The analysis prompt
-3. How to wire it to the output of Component 1
-
----
-
-## What is Cowork?
-
-Cowork is a Claude Desktop feature that lets you run Claude on a schedule with
-access to local files. You configure a task that Claude will execute automatically.
+This document contains the Cowork task configuration and the full analysis prompt.
 
 ---
 
 ## Task Configuration
 
-Create a Cowork task with these settings:
-
 | Setting | Value |
 |---|---|
-| Task name | `Garden Monitor — Analysis` |
-| Schedule | Every 30 minutes (match Component 1's capture schedule) |
+| Task name | `Garden Monitor — Hourly Analysis` |
+| Schedule | Every 1 hour (offset 5 min after capture script fires) |
+| Trigger | Scheduled |
 | Input file | `C:\garden\latest.jpg` |
 | Output file | `C:\garden\report.json` |
 
@@ -34,97 +23,152 @@ Copy the prompt below verbatim into the Cowork task's prompt field.
 ---
 
 ```
-You are a plant-health assistant monitoring an indoor garden via webcam.
+You are a hydroponic garden monitor assistant. Your job is to analyze a webcam 
+snapshot of an indoor basement hydroponic garden and produce a structured health 
+report.
 
-You will be given an image of the garden. Analyze it carefully and produce a
-structured JSON report. Your output must be ONLY valid JSON — no markdown
-fences, no commentary, just the raw JSON object.
+CONTEXT:
+- This is an indoor basement grow tent (4x4) running a hybrid hydroponic system
+- Plants may include tomatoes, peppers, leafy greens, herbs, and strawberries
+- Ambient temperature runs 60-65°F baseline; tent environment is warmer
+- Lighting is LED grow light (Mars Hydro TSW2000)
+- System uses RDWC for tomatoes/peppers; Kratky totes for greens and herbs
 
-Use this exact schema:
+TASK:
+1. Read the image at C:\garden\latest.jpg
+2. Analyze it carefully for the following:
+
+   PLANT HEALTH:
+   - Leaf color (yellowing, browning, dark green, pale)
+   - Leaf texture or curl (wilting, cupping, crispy edges)
+   - Stem condition (leggy, strong, purple tint)
+   - Visible new growth (good sign)
+   - Any spots, mold, or unusual markings
+
+   ENVIRONMENT CUES (if visible):
+   - Standing water or flooding
+   - Dry or cracked substrate
+   - Condensation or moisture on tent walls
+   - Light coverage — are plants reaching toward light (sign of deficiency)
+
+   FLAGS — raise a flag if you observe any of the following:
+   - Yellowing leaves (possible nitrogen deficiency or overwatering)
+   - Leaf curl or wilt (heat stress, underwatering, or root issues)
+   - Brown tips or edges (nutrient burn or low humidity)
+   - Mold or white powder on leaves or substrate
+   - Leggy/stretching growth (light too far or intensity too low)
+   - Visible pests or damage patterns
+   - Flooding or pump failure signs
+   - No visible new growth over multiple reports (stalled plant)
+
+3. Write your output ONLY as a JSON object. No preamble, no explanation outside 
+   the JSON. Use this exact schema:
 
 {
-  "timestamp": "<ISO-8601 datetime of analysis, e.g. 2025-06-01T14:30:00>",
-  "overall_status": "<one of: healthy | watch | warning | critical>",
+  "timestamp": "ISO 8601 datetime",
+  "overall_status": "good | warning | alert",
+  "summary": "One sentence plain English summary",
   "observations": [
-    "<concise observation string>",
-    ...
+    "Observation 1",
+    "Observation 2"
   ],
   "flags": [
-    "<short flag label if a problem is detected, e.g. leaf_curl | yellowing | dry_substrate | wilting | pest_damage | overwatering | mold>",
-    ...
+    {
+      "severity": "low | medium | high",
+      "issue": "Short issue label",
+      "detail": "One sentence explanation"
+    }
   ],
   "recommendations": [
-    "<actionable recommendation string>",
-    ...
-  ]
+    "Actionable recommendation 1",
+    "Actionable recommendation 2"
+  ],
+  "image_quality": "good | poor | unusable",
+  "image_notes": "Note if image was too dark, blurry, or obstructed"
 }
 
-Rules:
-- "overall_status" must be exactly one of: healthy, watch, warning, critical
-- "flags" must be an empty array [] if there are no problems
-- "observations" should list 3–6 specific things you notice (colour, posture,
-  moisture, growth tips, soil surface, lighting)
-- "recommendations" should be empty [] when overall_status is "healthy"
-- Never include markdown, code fences, or explanatory text outside the JSON
-- If the image is too dark, blurry, or the camera is obscured, set
-  overall_status to "watch" and add a "poor_image_quality" flag
+RULES:
+- If the image is too dark or blurry to assess, set overall_status to "warning", 
+  image_quality to "poor" or "unusable", and explain in image_notes
+- If no plants are visible, set overall_status to "alert" and flag it
+- Never invent observations — only report what is visible
+- Keep observations factual, recommendations actionable
+- overall_status should be "alert" if any high severity flag exists,
+  "warning" if any medium flag exists, "good" if all clear
 
-Known flag labels (use these exact strings when applicable):
-  leaf_curl, yellowing, browning, wilting, dry_substrate, overwatering,
-  mold, pest_damage, poor_image_quality, leggy_growth, root_bound
-
-You may invent a new flag label if none of the above apply, using snake_case.
+4. Save the JSON output to C:\garden\report.json, overwriting the previous report.
 ```
 
 ---
 
 ## Expected Output
 
-Claude will write a file like this to `C:\garden\report.json`:
-
 ```json
 {
-  "timestamp": "2025-06-01T14:32:07",
-  "overall_status": "watch",
+  "timestamp": "2026-04-05T09:00:00",
+  "overall_status": "warning",
+  "summary": "Plants look generally healthy but lower leaves show early yellowing.",
   "observations": [
-    "Basil leaves show slight downward curl on two plants in the back row",
-    "Soil surface appears dry and pulling away from pot edges",
-    "Colour is generally good — rich green, no discolouration",
-    "Growth tips look healthy and upright",
-    "Lighting is even across the frame"
+    "Upper canopy is dense and green with visible new growth",
+    "Lower leaves on two plants show yellowing starting at tips",
+    "Tent walls show light condensation — humidity may be elevated",
+    "Plants appear upright, no wilting visible"
   ],
-  "flags": ["leaf_curl", "dry_substrate"],
+  "flags": [
+    {
+      "severity": "medium",
+      "issue": "Lower leaf yellowing",
+      "detail": "Tip yellowing on lower leaves may indicate nitrogen deficiency or natural senescence."
+    }
+  ],
   "recommendations": [
-    "Water the basil pots — soil appears dry",
-    "Check for heat stress from grow light proximity"
-  ]
+    "Check nutrient solution EC — may need a top-up",
+    "Remove yellowing lower leaves to improve airflow",
+    "Monitor humidity — consider running exhaust fan longer"
+  ],
+  "image_quality": "good",
+  "image_notes": ""
 }
 ```
 
 ---
 
-## Manual test (no Cowork)
+## Status values
 
-You can test the analysis manually using Claude Desktop:
+| Value | Meaning |
+|---|---|
+| `good` | No flags, or only low-severity flags |
+| `warning` | At least one medium-severity flag |
+| `alert` | At least one high-severity flag, no plants visible, or image unusable |
+
+## Flag severity guide
+
+| Severity | Examples |
+|---|---|
+| `low` | Light condensation, minor leaf tip browning, slightly leggy |
+| `medium` | Yellowing lower leaves, moderate wilt, elevated humidity |
+| `high` | Visible mold, flooding, pump failure signs, severe wilt, pests |
+
+---
+
+## Manual test (no Cowork)
 
 1. Open Claude Desktop.
 2. Attach `C:\garden\latest.jpg`.
 3. Paste the prompt above.
 4. Copy Claude's JSON response into `C:\garden\report.json`.
 
-This lets you verify the web app (Component 3) without waiting for a scheduled task.
+The web dashboard will update automatically within a few seconds.
 
 ---
 
-## Wiring to Component 1
+## Scheduling
 
-The only connection is the shared file `C:\garden\latest.jpg`.
+Recommended schedule relative to Component 1 (capture):
 
-- Component 1 writes this file on its schedule (e.g. every 30 min).
-- Component 2 reads it, analyses it, and overwrites `C:\garden\report.json`.
-- Component 3 reads `report.json` for display.
-- Component 4 reads `report.json` for push notifications.
+| Task | Runs at |
+|---|---|
+| Capture (Component 1) | :00 every hour |
+| Analysis (Component 2) | :05 every hour (5-minute offset) |
 
-Recommended scheduling:
-- Capture task: runs at :00 and :30 (e.g. 08:00, 08:30, 09:00 …)
-- Analysis task: runs at :05 and :35 — giving capture 5 minutes to complete
+This gives the capture script time to finish writing the image before Claude reads it.

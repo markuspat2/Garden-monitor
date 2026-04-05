@@ -18,10 +18,10 @@
       --surface2:    #243824;
       --text:        #d4e8d4;
       --text-dim:    #7a9e7a;
-      --healthy:     #4caf50;
-      --watch:       #ff9800;
-      --warning:     #f44336;
-      --critical:    #b71c1c;
+      --good:        #4caf50;
+      --warning:     #ff9800;
+      --alert:       #f44336;
+      --high:        #b71c1c;
       --radius:      12px;
     }
 
@@ -72,15 +72,13 @@
       box-shadow: 0 0 0 4px rgba(255,255,255,.05);
     }
 
-    #status-banner.healthy  { border-left: 4px solid var(--healthy); }
-    #status-banner.watch    { border-left: 4px solid var(--watch); }
-    #status-banner.warning  { border-left: 4px solid var(--warning); }
-    #status-banner.critical { border-left: 4px solid var(--critical); }
+    #status-banner.good    { border-left: 4px solid var(--good); }
+    #status-banner.warning { border-left: 4px solid var(--warning); }
+    #status-banner.alert   { border-left: 4px solid var(--alert); }
 
-    #status-banner.healthy  #status-dot { background: var(--healthy); }
-    #status-banner.watch    #status-dot { background: var(--watch); }
-    #status-banner.warning  #status-dot { background: var(--warning); }
-    #status-banner.critical #status-dot { background: var(--critical); }
+    #status-banner.good    #status-dot { background: var(--good); }
+    #status-banner.warning #status-dot { background: var(--warning); }
+    #status-banner.alert   #status-dot { background: var(--alert); }
 
     #status-label { font-weight: 700; font-size: 1rem; text-transform: uppercase; letter-spacing: .5px; }
     #status-time  { margin-left: auto; font-size: 0.8rem; color: var(--text-dim); }
@@ -134,20 +132,44 @@
 
     .flag-badge {
       background: var(--warning);
-      color: #fff;
+      color: #000;
       font-size: 0.78rem;
       font-weight: 600;
       padding: 3px 10px;
       border-radius: 20px;
       letter-spacing: .3px;
+      cursor: default;
+      position: relative;
     }
 
-    .flag-badge.critical { background: var(--critical); }
-    .flag-badge.watch    { background: var(--watch); color: #000; }
+    /* severity-based badge colours */
+    .flag-badge.high   { background: var(--high);    color: #fff; }
+    .flag-badge.medium { background: var(--alert);   color: #fff; }
+    .flag-badge.low    { background: var(--warning);  color: #000; }
+
+    /* tooltip for flag detail */
+    .flag-badge[title]:hover::after {
+      content: attr(title);
+      position: absolute;
+      bottom: 130%;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #111;
+      color: #fff;
+      font-size: 0.75rem;
+      font-weight: 400;
+      white-space: nowrap;
+      max-width: 260px;
+      white-space: normal;
+      padding: 5px 8px;
+      border-radius: 6px;
+      z-index: 10;
+      pointer-events: none;
+    }
 
     #no-flags {
       font-size: 0.85rem;
-      color: var(--healthy);
+      color: var(--good);
     }
 
     /* ── Cards ──────────────────────────────────────────────────────────── */
@@ -188,7 +210,27 @@
       color: var(--green-light);
     }
 
-    .card li.recommendation::before { color: var(--watch); }
+    .card li.recommendation::before { color: var(--warning); }
+
+    /* ── Summary line ────────────────────────────────────────────────────── */
+    #summary-text {
+      font-size: 0.9rem;
+      color: var(--text-dim);
+      font-style: italic;
+      margin-bottom: 0.75rem;
+      line-height: 1.4;
+    }
+
+    /* ── Image quality note ──────────────────────────────────────────────── */
+    #image-quality-note {
+      font-size: 0.78rem;
+      color: var(--warning);
+      padding: 4px 8px;
+      background: rgba(255,152,0,.1);
+      border-radius: 6px;
+      margin-top: 0.5rem;
+      display: none;
+    }
 
     #no-report {
       color: var(--text-dim);
@@ -234,7 +276,7 @@
       display: inline-block;
       margin-right: 4px;
     }
-    #live-dot.connected { background: var(--healthy); animation: pulse 2s infinite; }
+    #live-dot.connected { background: var(--good); animation: pulse 2s infinite; }
 
     @keyframes pulse {
       0%, 100% { opacity: 1; }
@@ -267,12 +309,18 @@
     <span id="status-time">—</span>
   </div>
 
+  <!-- Summary sentence -->
+  <p id="summary-text" style="display:none"></p>
+
   <!-- Garden photo -->
   <div id="image-card">
     <img id="garden-image" src="/api/image" alt="Garden" onerror="showNoImage()" />
     <div id="no-image" style="display:none">No image captured yet</div>
     <button id="image-refresh-btn" onclick="refreshImage()">&#x21bb; Refresh</button>
   </div>
+
+  <!-- Image quality note (shown when poor/unusable) -->
+  <div id="image-quality-note"></div>
 
   <!-- Flags -->
   <div id="flags-section">
@@ -320,16 +368,6 @@ function fmtTime(ts) {
   } catch { return ts; }
 }
 
-// Flag severity for badge colour
-const CRITICAL_FLAGS = new Set(["wilting", "mold", "pest_damage"]);
-const WATCH_FLAGS    = new Set(["poor_image_quality", "leggy_growth", "root_bound"]);
-
-function flagClass(f) {
-  if (CRITICAL_FLAGS.has(f)) return "critical";
-  if (WATCH_FLAGS.has(f))    return "watch";
-  return "";
-}
-
 // ── Render report ────────────────────────────────────────────────────────────
 function renderReport(report) {
   $("no-report").style.display = "none";
@@ -340,21 +378,46 @@ function renderReport(report) {
   $("status-label").textContent = (report.overall_status || "unknown").toUpperCase();
   $("status-time").textContent  = fmtTime(report.timestamp);
 
-  // Flags
+  // Summary
+  const summaryEl = $("summary-text");
+  if (report.summary) {
+    summaryEl.textContent = report.summary;
+    summaryEl.style.display = "";
+  } else {
+    summaryEl.style.display = "none";
+  }
+
+  // Image quality note
+  const qualityEl = $("image-quality-note");
+  if (report.image_quality && report.image_quality !== "good") {
+    qualityEl.textContent =
+      `Image quality: ${report.image_quality}` +
+      (report.image_notes ? ` — ${report.image_notes}` : "");
+    qualityEl.style.display = "";
+  } else {
+    qualityEl.style.display = "none";
+  }
+
+  // Flags — each flag is {severity, issue, detail}
   const flagsList = $("flags-list");
   flagsList.innerHTML = "";
   if (report.flags && report.flags.length > 0) {
     report.flags.forEach((f) => {
       const span = document.createElement("span");
-      span.className = "flag-badge " + flagClass(f);
-      span.textContent = f.replace(/_/g, " ");
+      // Support both object flags (new schema) and plain string flags (fallback)
+      if (typeof f === "object") {
+        span.className = `flag-badge ${f.severity || ""}`;
+        span.textContent = f.issue || "";
+        if (f.detail) span.title = f.detail;
+      } else {
+        span.className = "flag-badge medium";
+        span.textContent = f.replace(/_/g, " ");
+      }
       flagsList.appendChild(span);
     });
-    $("no-flags").style.display = "none";
   } else {
     const span = document.createElement("span");
     span.id = "no-flags";
-    span.style.color = "var(--healthy)";
     span.textContent = "No issues detected";
     flagsList.appendChild(span);
   }
@@ -369,6 +432,8 @@ function renderReport(report) {
       obsList.appendChild(li);
     });
     $("observations-card").style.display = "";
+  } else {
+    $("observations-card").style.display = "none";
   }
 
   // Recommendations

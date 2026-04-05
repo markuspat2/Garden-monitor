@@ -91,13 +91,16 @@ if (isTest) {
     process.exit(0);
   }
 
+  // flags may be objects {severity, issue, detail} or plain strings
+  const flagLabels = report.flags.map((f) => (typeof f === "object" ? f.issue : f));
+
   payload = JSON.stringify({
     title: `Garden Alert — ${(report.overall_status || "unknown").toUpperCase()}`,
-    body:  `Flags: ${report.flags.join(", ")}`,
-    flags: report.flags,
+    body:  report.summary || `Flags: ${flagLabels.join(", ")}`,
+    flags: flagLabels,
     timestamp: report.timestamp,
   });
-  console.log(`Sending alert for flags: ${report.flags.join(", ")}`);
+  console.log(`Sending alert for flags: ${flagLabels.join(", ")}`);
 }
 
 // ── Send ─────────────────────────────────────────────────────────────────────

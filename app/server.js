@@ -112,14 +112,24 @@ function removeSubscription(endpoint) {
 // ---------------------------------------------------------------------------
 // Send push notifications
 // ---------------------------------------------------------------------------
+// flags is [{severity, issue, detail}, ...] — extract issue labels for display
+function flagLabels(flags) {
+  return (flags || []).map((f) => (typeof f === "object" ? f.issue : f));
+}
+
+function hasHighSeverityFlag(flags) {
+  return (flags || []).some((f) => typeof f === "object" && f.severity === "high");
+}
+
 async function sendPushNotifications(report) {
   if (!webpush || !vapidKeys) return;
   if (!report.flags || report.flags.length === 0) return;
 
+  const labels = flagLabels(report.flags);
   const payload = JSON.stringify({
     title: `Garden Alert — ${report.overall_status.toUpperCase()}`,
-    body: `Flags: ${report.flags.join(", ")}`,
-    flags: report.flags,
+    body: report.summary || `Flags: ${labels.join(", ")}`,
+    flags: labels,
     timestamp: report.timestamp,
   });
 
@@ -172,18 +182,26 @@ async function sendEmailAlert(report) {
   await transporter.sendMail({
     from: `"Garden Monitor" <${process.env.SMTP_USER || "garden@localhost"}>`,
     to,
-    subject: `Garden Alert — ${report.overall_status.toUpperCase()} [${report.flags.join(", ")}]`,
+    subject: `Garden Alert — ${report.overall_status.toUpperCase()} [${flagLabels(report.flags).join(", ")}]`,
     text: [
       `Status: ${report.overall_status}`,
-      `Flags: ${report.flags.join(", ")}`,
+      report.summary ? `Summary: ${report.summary}` : "",
+      `Flags: ${flagLabels(report.flags).join(", ")}`,
       `Time: ${report.timestamp}`,
       "",
       "Observations:",
       ...(report.observations || []).map((o) => `  • ${o}`),
       "",
+      "Flags detail:",
+      ...(report.flags || []).map((f) =>
+        typeof f === "object"
+          ? `  [${f.severity.toUpperCase()}] ${f.issue}: ${f.detail}`
+          : `  • ${f}`
+      ),
+      "",
       "Recommendations:",
       ...(report.recommendations || []).map((r) => `  • ${r}`),
-    ].join("\n"),
+    ].filter((l) => l !== "").join("\n"),
   });
 
   console.log(`[email] Alert sent to ${to}`);
@@ -226,13 +244,13 @@ function watchReport() {
 
       const report = JSON.parse(raw);
       console.log(
-        `[watch] Report updated — status: ${report.overall_status}, flags: [${(report.flags || []).join(", ")}]`
+        `[watch] Report updated — status: ${report.overall_status}, flags: [${flagLabels(report.flags).join(", ")}]`
       );
 
       // Broadcast to SSE clients
       broadcastReport(report);
 
-      // Push / email only when there are flags
+      // Push / email only when there are flags or status is not "good"
       if (report.flags && report.flags.length > 0) {
         await sendPushNotifications(report);
         await sendEmailAlert(report);
