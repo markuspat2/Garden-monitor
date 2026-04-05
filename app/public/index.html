@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#1a2e1a" />
+  <title>Garden Monitor</title>
+  <style>
+    /* ── Reset & base ───────────────────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --green-dark:  #1a2e1a;
+      --green-mid:   #2d5a2d;
+      --green-light: #4a8c4a;
+      --bg:          #0f1f0f;
+      --surface:     #1c301c;
+      --surface2:    #243824;
+      --text:        #d4e8d4;
+      --text-dim:    #7a9e7a;
+      --healthy:     #4caf50;
+      --watch:       #ff9800;
+      --warning:     #f44336;
+      --critical:    #b71c1c;
+      --radius:      12px;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, sans-serif;
+      min-height: 100dvh;
+      padding: 1rem;
+    }
+
+    /* ── Layout ─────────────────────────────────────────────────────────── */
+    .container { max-width: 680px; margin: 0 auto; }
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0.75rem 0 1.25rem;
+      gap: 1rem;
+    }
+
+    header h1 {
+      font-size: 1.4rem;
+      font-weight: 700;
+      letter-spacing: -0.5px;
+    }
+
+    header h1 span { color: var(--green-light); }
+
+    /* ── Status banner ──────────────────────────────────────────────────── */
+    #status-banner {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      padding: 0.9rem 1.1rem;
+      border-radius: var(--radius);
+      background: var(--surface);
+      margin-bottom: 1rem;
+      transition: background 0.3s;
+    }
+
+    #status-dot {
+      width: 14px; height: 14px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      background: var(--text-dim);
+      box-shadow: 0 0 0 4px rgba(255,255,255,.05);
+    }
+
+    #status-banner.healthy  { border-left: 4px solid var(--healthy); }
+    #status-banner.watch    { border-left: 4px solid var(--watch); }
+    #status-banner.warning  { border-left: 4px solid var(--warning); }
+    #status-banner.critical { border-left: 4px solid var(--critical); }
+
+    #status-banner.healthy  #status-dot { background: var(--healthy); }
+    #status-banner.watch    #status-dot { background: var(--watch); }
+    #status-banner.warning  #status-dot { background: var(--warning); }
+    #status-banner.critical #status-dot { background: var(--critical); }
+
+    #status-label { font-weight: 700; font-size: 1rem; text-transform: uppercase; letter-spacing: .5px; }
+    #status-time  { margin-left: auto; font-size: 0.8rem; color: var(--text-dim); }
+
+    /* ── Garden image ───────────────────────────────────────────────────── */
+    #image-card {
+      border-radius: var(--radius);
+      overflow: hidden;
+      background: var(--surface);
+      margin-bottom: 1rem;
+      position: relative;
+    }
+
+    #garden-image {
+      width: 100%;
+      display: block;
+      max-height: 420px;
+      object-fit: cover;
+    }
+
+    #no-image {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: 220px;
+      color: var(--text-dim);
+      font-size: 0.9rem;
+    }
+
+    #image-refresh-btn {
+      position: absolute;
+      top: 10px; right: 10px;
+      background: rgba(0,0,0,.5);
+      border: none;
+      border-radius: 6px;
+      color: #fff;
+      font-size: 0.8rem;
+      padding: 4px 10px;
+      cursor: pointer;
+    }
+
+    /* ── Flags ──────────────────────────────────────────────────────────── */
+    #flags-section { margin-bottom: 1rem; }
+    #flags-section h2 { font-size: 0.8rem; color: var(--text-dim); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 0.5rem; }
+
+    #flags-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+    }
+
+    .flag-badge {
+      background: var(--warning);
+      color: #fff;
+      font-size: 0.78rem;
+      font-weight: 600;
+      padding: 3px 10px;
+      border-radius: 20px;
+      letter-spacing: .3px;
+    }
+
+    .flag-badge.critical { background: var(--critical); }
+    .flag-badge.watch    { background: var(--watch); color: #000; }
+
+    #no-flags {
+      font-size: 0.85rem;
+      color: var(--healthy);
+    }
+
+    /* ── Cards ──────────────────────────────────────────────────────────── */
+    .card {
+      background: var(--surface);
+      border-radius: var(--radius);
+      padding: 1rem 1.1rem;
+      margin-bottom: 1rem;
+    }
+
+    .card h2 {
+      font-size: 0.8rem;
+      color: var(--text-dim);
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-bottom: 0.7rem;
+    }
+
+    .card ul {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 0.45rem;
+    }
+
+    .card li {
+      font-size: 0.9rem;
+      line-height: 1.4;
+      padding-left: 1.1rem;
+      position: relative;
+      color: var(--text);
+    }
+
+    .card li::before {
+      content: "•";
+      position: absolute;
+      left: 0;
+      color: var(--green-light);
+    }
+
+    .card li.recommendation::before { color: var(--watch); }
+
+    #no-report {
+      color: var(--text-dim);
+      font-size: 0.9rem;
+      text-align: center;
+      padding: 2rem 0;
+    }
+
+    /* ── Push toggle ─────────────────────────────────────────────────────── */
+    #push-section {
+      background: var(--surface2);
+      border-radius: var(--radius);
+      padding: 0.9rem 1.1rem;
+      margin-bottom: 1.5rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+    }
+
+    #push-section p { font-size: 0.85rem; color: var(--text-dim); }
+
+    #push-btn {
+      background: var(--green-mid);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 0.5rem 1rem;
+      font-size: 0.85rem;
+      cursor: pointer;
+      white-space: nowrap;
+      font-weight: 600;
+    }
+
+    #push-btn:disabled { opacity: 0.5; cursor: default; }
+    #push-btn.subscribed { background: #555; }
+
+    /* ── Refresh indicator ───────────────────────────────────────────────── */
+    #live-dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: var(--text-dim);
+      display: inline-block;
+      margin-right: 4px;
+    }
+    #live-dot.connected { background: var(--healthy); animation: pulse 2s infinite; }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50%       { opacity: 0.4; }
+    }
+
+    footer {
+      text-align: center;
+      font-size: 0.75rem;
+      color: var(--text-dim);
+      padding: 1rem 0 2rem;
+    }
+  </style>
+</head>
+<body>
+<div class="container">
+
+  <header>
+    <h1><span>&#127807;</span> Garden Monitor</h1>
+    <span id="live-indicator">
+      <span id="live-dot"></span>
+      <span id="live-label" style="font-size:.78rem;color:var(--text-dim)">connecting…</span>
+    </span>
+  </header>
+
+  <!-- Status banner -->
+  <div id="status-banner">
+    <div id="status-dot"></div>
+    <span id="status-label">Loading…</span>
+    <span id="status-time">—</span>
+  </div>
+
+  <!-- Garden photo -->
+  <div id="image-card">
+    <img id="garden-image" src="/api/image" alt="Garden" onerror="showNoImage()" />
+    <div id="no-image" style="display:none">No image captured yet</div>
+    <button id="image-refresh-btn" onclick="refreshImage()">&#x21bb; Refresh</button>
+  </div>
+
+  <!-- Flags -->
+  <div id="flags-section">
+    <h2>Active Flags</h2>
+    <div id="flags-list"><span id="no-flags" style="display:none">No issues detected</span></div>
+  </div>
+
+  <!-- Observations -->
+  <div class="card" id="observations-card" style="display:none">
+    <h2>Observations</h2>
+    <ul id="observations-list"></ul>
+  </div>
+
+  <!-- Recommendations -->
+  <div class="card" id="recommendations-card" style="display:none">
+    <h2>Recommendations</h2>
+    <ul id="recommendations-list"></ul>
+  </div>
+
+  <!-- No report yet -->
+  <div id="no-report">Run the analysis task to see your first report.</div>
+
+  <!-- Push notifications -->
+  <div id="push-section">
+    <p id="push-status-text">Enable push notifications to get alerted when flags appear.</p>
+    <button id="push-btn" onclick="togglePush()">Enable Alerts</button>
+  </div>
+
+  <footer>Garden Monitor &mdash; local only &mdash; no cloud</footer>
+</div>
+
+<script>
+"use strict";
+
+// ── Helpers ─────────────────────────────────────────────────────────────────
+const $ = (id) => document.getElementById(id);
+
+function fmtTime(ts) {
+  if (!ts) return "—";
+  try {
+    return new Date(ts).toLocaleString(undefined, {
+      month: "short", day: "numeric",
+      hour: "2-digit", minute: "2-digit"
+    });
+  } catch { return ts; }
+}
+
+// Flag severity for badge colour
+const CRITICAL_FLAGS = new Set(["wilting", "mold", "pest_damage"]);
+const WATCH_FLAGS    = new Set(["poor_image_quality", "leggy_growth", "root_bound"]);
+
+function flagClass(f) {
+  if (CRITICAL_FLAGS.has(f)) return "critical";
+  if (WATCH_FLAGS.has(f))    return "watch";
+  return "";
+}
+
+// ── Render report ────────────────────────────────────────────────────────────
+function renderReport(report) {
+  $("no-report").style.display = "none";
+
+  // Status banner
+  const banner = $("status-banner");
+  banner.className = report.overall_status || "";
+  $("status-label").textContent = (report.overall_status || "unknown").toUpperCase();
+  $("status-time").textContent  = fmtTime(report.timestamp);
+
+  // Flags
+  const flagsList = $("flags-list");
+  flagsList.innerHTML = "";
+  if (report.flags && report.flags.length > 0) {
+    report.flags.forEach((f) => {
+      const span = document.createElement("span");
+      span.className = "flag-badge " + flagClass(f);
+      span.textContent = f.replace(/_/g, " ");
+      flagsList.appendChild(span);
+    });
+    $("no-flags").style.display = "none";
+  } else {
+    const span = document.createElement("span");
+    span.id = "no-flags";
+    span.style.color = "var(--healthy)";
+    span.textContent = "No issues detected";
+    flagsList.appendChild(span);
+  }
+
+  // Observations
+  const obsList = $("observations-list");
+  obsList.innerHTML = "";
+  if (report.observations && report.observations.length > 0) {
+    report.observations.forEach((o) => {
+      const li = document.createElement("li");
+      li.textContent = o;
+      obsList.appendChild(li);
+    });
+    $("observations-card").style.display = "";
+  }
+
+  // Recommendations
+  const recList = $("recommendations-list");
+  recList.innerHTML = "";
+  if (report.recommendations && report.recommendations.length > 0) {
+    report.recommendations.forEach((r) => {
+      const li = document.createElement("li");
+      li.className = "recommendation";
+      li.textContent = r;
+      recList.appendChild(li);
+    });
+    $("recommendations-card").style.display = "";
+  } else {
+    $("recommendations-card").style.display = "none";
+  }
+}
+
+// ── Image ────────────────────────────────────────────────────────────────────
+function refreshImage() {
+  const img = $("garden-image");
+  img.style.display = "block";
+  $("no-image").style.display = "none";
+  img.src = "/api/image?t=" + Date.now();
+}
+
+function showNoImage() {
+  $("garden-image").style.display = "none";
+  $("no-image").style.display = "flex";
+}
+
+// ── SSE — live updates ───────────────────────────────────────────────────────
+function connectSSE() {
+  const dot   = $("live-dot");
+  const label = $("live-label");
+  const es = new EventSource("/api/events");
+
+  es.onopen = () => {
+    dot.className = "connected";
+    label.textContent = "live";
+  };
+
+  es.onmessage = (e) => {
+    try {
+      const report = JSON.parse(e.data);
+      renderReport(report);
+      refreshImage();
+    } catch { /* ignore */ }
+  };
+
+  es.onerror = () => {
+    dot.className = "";
+    label.textContent = "reconnecting…";
+  };
+}
+
+// ── Web Push ─────────────────────────────────────────────────────────────────
+let pushSubscription = null;
+
+function urlBase64ToUint8Array(base64String) {
+  const padding = "=".repeat((4 - base64String.length % 4) % 4);
+  const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
+  const raw = atob(base64);
+  return Uint8Array.from([...raw].map((c) => c.charCodeAt(0)));
+}
+
+async function togglePush() {
+  const btn = $("push-btn");
+  const statusText = $("push-status-text");
+
+  if (!("serviceWorker" in navigator) || !("PushManager" in window)) {
+    statusText.textContent = "Push notifications are not supported in this browser.";
+    btn.disabled = true;
+    return;
+  }
+
+  if (pushSubscription) {
+    // Unsubscribe
+    await pushSubscription.unsubscribe();
+    await fetch("/api/unsubscribe", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ endpoint: pushSubscription.endpoint }),
+    });
+    pushSubscription = null;
+    btn.textContent = "Enable Alerts";
+    btn.classList.remove("subscribed");
+    statusText.textContent = "Push notifications disabled.";
+    return;
+  }
+
+  // Subscribe
+  try {
+    const { key } = await fetch("/api/vapid-public-key").then((r) => r.json());
+    const sw = await navigator.serviceWorker.ready;
+    const sub = await sw.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: urlBase64ToUint8Array(key),
+    });
+    await fetch("/api/subscribe", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(sub),
+    });
+    pushSubscription = sub;
+    btn.textContent = "Disable Alerts";
+    btn.classList.add("subscribed");
+    statusText.textContent = "You'll be notified when garden flags appear.";
+  } catch (err) {
+    statusText.textContent = "Could not enable push notifications: " + err.message;
+  }
+}
+
+async function initPushState() {
+  if (!("serviceWorker" in navigator) || !("PushManager" in window)) {
+    $("push-btn").disabled = true;
+    $("push-status-text").textContent = "Push not supported in this browser.";
+    return;
+  }
+
+  await navigator.serviceWorker.register("/sw.js");
+  const sw = await navigator.serviceWorker.ready;
+  pushSubscription = await sw.pushManager.getSubscription();
+
+  if (pushSubscription) {
+    $("push-btn").textContent = "Disable Alerts";
+    $("push-btn").classList.add("subscribed");
+    $("push-status-text").textContent = "Push notifications are enabled.";
+  }
+}
+
+// ── Boot ─────────────────────────────────────────────────────────────────────
+(async () => {
+  // Load initial report
+  try {
+    const r = await fetch("/api/report");
+    if (r.ok) renderReport(await r.json());
+  } catch { /* will show via SSE */ }
+
+  connectSSE();
+  await initPushState();
+})();
+</script>
+</body>
+</html>
