@@ -20,7 +20,7 @@ USB webcam -> capture.py (Task Scheduler) -> latest.jpg -> Cowork task -> report
 - **It ran 24/7, lights off included,** so night photos would come back "unusable" and send false alerts.
 - **Claude only saw the photo.** It couldn't check a hunch like condensation against an actual humidity reading.
 - **The notification stack was custom** (VAPID keys, a service worker, SMTP), and the Home Assistant phone app already does all of that.
-- **The docs disagreed with each other.** The README says capture every 30 minutes, but the prompt says hourly. The README's test report uses plain-string flags, but the prompt asks for flag objects.
+- **The docs disagreed with each other.** The README said capture every 30 minutes, but the Cowork doc said hourly. The README's test report used plain-string flags, but the prompt asks for flag objects. Both are now fixed in the original docs.
 
 ## The new path
 
@@ -48,9 +48,9 @@ Camera entity -> snapshot -> (resize) -> Claude API with photo + sensor readings
 - **Event:** `garden_monitor_report` fires after every analysis, for notifications or anything else.
 - **Bad key handling:** a rejected API key opens Home Assistant's re-authentication prompt instead of failing silently.
 
-**Cost:** each check is one photo, resized to at most 1568 px, plus about 1,000 tokens of prompt. Expect roughly a cent or less per check. At every 30 minutes with lights on 16 hours, that's about 32 checks a day, so roughly a few dollars a month. Run `tools/try_analysis.py` once and check the usage page in the Claude Console for real numbers.
+**Cost:** each check is one photo, resized to at most 1568 px, plus about 1,000 tokens of prompt. With a Sonnet-class model that's roughly 1 to 2 cents per check. At every 30 minutes with the lights on 16 hours, that's about 32 checks a day, or roughly 10 to 15 dollars a month. Checking hourly halves that, and a smaller model costs less. Run `tools/try_analysis.py` once and check the usage page in the Claude Console for real numbers.
 
-The original `capture/`, `analysis/`, `app/` and `notifications/` folders are left as they were. They still work on Windows and aren't used by the integration.
+The original `capture/`, `analysis/`, `app/` and `notifications/` code is unchanged. It still works on Windows and isn't used by the integration.
 
 ## Steps to testing
 
@@ -71,31 +71,44 @@ The original `capture/`, `analysis/`, `app/` and `notifications/` folders are le
 
 ### Day 1 with the Green (about an hour)
 
-4. **Set up Home Assistant** on the Green and install the phone app. Turn on Advanced mode in your user profile.
+4. **Set up Home Assistant** on the Green and install the Home Assistant phone app.
 5. **Add the NAS share.** On the NAS, create a `garden` share with its own user. In Home Assistant, go to Settings > System > Storage > Add network storage, set Usage to **Media** and name it `garden`. It will show up as `/media/garden`.
 6. **Install the integration** using one of these:
    - **HACS:** add this repo as a custom repository (type: Integration), install Garden Monitor, and restart.
    - **Manual:** copy `custom_components/garden_monitor` into `/config/custom_components/` with the Samba or File editor add-on, then restart.
-7. **Test with a photo instead of a camera.** Add the camera from `home-assistant/test-camera.yaml` and upload a tent photo to `/media/garden_test/sample.jpg`.
+7. **Test with a photo instead of a camera.** Add the camera from `home-assistant/test-camera.yaml` to `configuration.yaml`, upload a tent photo to `/media/garden_test/sample.jpg`, and restart Home Assistant.
 8. **Add the integration.** Go to Settings > Devices & services > Add integration > Garden Monitor. Enter your API key, pick the test camera, and set the folder to `/media/garden`.
-9. **Run Developer tools > Actions > Garden Monitor: Analyze now.** Then check four things:
-   - The status sensor has a report in its attributes.
-   - The Latest capture image shows the photo.
-   - `latest.jpg` and `report.json` appear on the NAS.
-   - The notification automation from `home-assistant/automations.yaml` reaches your phone.
+9. **Add the notification automation** from `home-assistant/automations.yaml`, with your phone's notify action filled in.
+10. **Run Developer tools > Actions > Garden Monitor: Analyze now.** Then check four things:
+    - The status sensor has a report in its attributes.
+    - The Latest capture image shows the photo.
+    - `latest.jpg` and `report.json` appear on the NAS.
+    - The notification reaches your phone. The test photo may come back "good", which sends nothing. To test the notification, use a photo with an obvious problem, like yellow leaves.
 
 ### When the parts arrive
 
-10. **Camera:**
+11. **Camera:**
     - Set up the Tapo or Reolink in its own app first. For Tapo, enable "Camera account" so it can stream locally.
     - Add it in Home Assistant.
     - Change the integration's camera: delete the test entry and add a new one with the real camera.
-11. **Sensors:**
+12. **Sensors:**
     - Flash the ESP32 with `home-assistant/esphome-tent-sensors.yaml` through the ESPHome add-on.
     - Add the board in Home Assistant.
-    - In Garden Monitor's Configure screen, pick the temperature, humidity and reservoir sensors, and set the light sensor as the grow light gate.
-12. **Fan:** add the smart plug and enable the humidity fan automations.
-13. **Run it for a week at every 30 minutes.** Read the reports against what you see in the tent, then adjust the prompt and the flag thresholds.
+    - In Garden Monitor's Configure screen, pick the temperature, humidity and reservoir sensors, and set the light sensor as the grow light gate. The default threshold is 50 lux. A grow light reads far above that, so the default works unless the room light alone crosses it.
+13. **Fan:** add the smart plug and enable the humidity fan automations. Change `sensor.tent_humidity` and `switch.tent_exhaust_fan` in them if your entity IDs differ.
+14. **Run it for a week at every 30 minutes.** Read the reports against what you see in the tent, then adjust the prompt and the flag thresholds.
+
+## Troubleshooting
+
+| What you see | What to check |
+|---|---|
+| Status is unavailable and nothing has run | The grow light gate is off. See the `skipped_reason` attribute on the Status sensor, or run Analyze now. |
+| "Could not get a snapshot" in the logs | The camera entity is offline. Home Assistant retries on the next interval. |
+| Garden Monitor asks you to re-authenticate under Devices & services | The API key was rejected. Enter a new one there. |
+| "reply was not valid JSON" in the logs | Claude didn't follow the format. This is rare, and the next check usually works. If it repeats, check the prompt changes in `analysis.py`. |
+| No files on the NAS | "Could not save garden files" in the logs means the folder isn't writable. Check that the network storage is mounted and that the folder path starts with `/media/`. |
+
+Logs are under Settings > System > Logs. Search for `garden_monitor`.
 
 ## Developing
 

@@ -1,4 +1,4 @@
-# Windows Task Scheduler Setup — Webcam Capture
+# Windows Task Scheduler Setup: Webcam Capture
 
 These steps configure Task Scheduler to run `capture.py` on a recurring schedule
 (e.g. every 30 minutes) so a fresh garden photo is always available.
@@ -24,7 +24,7 @@ These steps configure Task Scheduler to run `capture.py` on a recurring schedule
 ### General tab
 | Field | Value |
 |-------|-------|
-| Name | `Garden Monitor — Capture` |
+| Name | `Garden Monitor - Capture` |
 | Description | Captures a webcam frame for the garden monitor system. |
 | Run whether user is logged on or not | ✓ (if you want headless) |
 | Run with highest privileges | ✓ (avoids UAC camera permission issues) |
@@ -53,7 +53,7 @@ Click **OK** and enter your Windows password if prompted.
 
 ---
 
-## Create the Task (PowerShell method — run as Administrator)
+## Create the Task (PowerShell method, run as Administrator)
 
 ```powershell
 $python   = "C:\Users\$env:USERNAME\AppData\Local\Programs\Python\Python311\pythonw.exe"

@@ -18,7 +18,7 @@ See **[docs/home-assistant-plan.md](docs/home-assistant-plan.md)** for the full 
 
 Everything below documents the original version: a fully local, no-cloud DIY garden monitoring system running on a Windows home server.
 
-A USB webcam captures your garden on a schedule. Claude analyses each photo and writes a structured health report. A local web app displays the photo, report, and flag badges — and pushes browser notifications to your phone when problems are detected.
+A USB webcam captures your garden on a schedule. Claude analyses each photo and writes a structured health report. A local web app displays the photo, report, and flag badges, and pushes browser notifications to your phone when problems are detected.
 
 ```
 capture/ ──(latest.jpg)──> analysis/ ──(report.json)──> app/ ──> phone
@@ -46,12 +46,12 @@ capture/ ──(latest.jpg)──> analysis/ ──(report.json)──> app/ ─
 | Python | python.org | 3.10 + |
 | Node.js | nodejs.org | 18 + |
 | Claude Desktop + Cowork | anthropic.com | latest |
-| USB webcam | — | any OpenCV-compatible |
+| USB webcam | n/a | any OpenCV-compatible |
 
 ### 2. Clone / copy the project
 
 ```powershell
-# Example — adjust path to taste
+# Example: adjust path to taste
 cd C:\
 git clone <repo-url> garden-monitor
 # or just copy the folder to C:\garden-monitor
@@ -95,7 +95,7 @@ cd C:\garden-monitor\app
 node server.js
 ```
 
-Open **http://localhost:3000** in your browser. You should see the dashboard (no report yet — that's fine).
+Open **http://localhost:3000** in your browser. You should see the dashboard (no report yet, which is fine).
 
 To access from your phone: find your PC's local IP address (`ipconfig`) and open **http://192.168.1.X:3000**.
 
@@ -184,11 +184,11 @@ C:\garden\
 | `PORT` | `3000` | HTTP port |
 | `GARDEN_DIR` | `C:\garden` | Path to data directory |
 | `VAPID_EMAIL` | `admin@localhost` | Contact for VAPID |
-| `NOTIFY_EMAIL_TO` | — | Email address for fallback alerts |
+| `NOTIFY_EMAIL_TO` | (none) | Email address for fallback alerts |
 | `SMTP_HOST` | `localhost` | SMTP server host |
 | `SMTP_PORT` | `25` | SMTP server port |
-| `SMTP_USER` | — | SMTP username |
-| `SMTP_PASS` | — | SMTP password |
+| `SMTP_USER` | (none) | SMTP username |
+| `SMTP_PASS` | (none) | SMTP password |
 
 Set environment variables in Windows: **System Properties → Advanced → Environment Variables**.
 
@@ -230,7 +230,9 @@ Set `NOTIFY_EMAIL_TO`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` as env
   "timestamp": "2025-06-01T12:00:00",
   "overall_status": "warning",
   "observations": ["Test observation"],
-  "flags": ["dry_substrate"],
+  "flags": [
+    {"severity": "medium", "issue": "Dry substrate", "detail": "Top of the media looks dry."}
+  ],
   "recommendations": ["Water the plants"]
 }
 ```
@@ -258,5 +260,5 @@ Set `NOTIFY_EMAIL_TO`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` as env
 - **No cloud, no external services.** Everything runs on your LAN.
 - **No Anthropic API key.** Claude access is via Claude Desktop's Cowork feature.
 - **Atomic image writes.** `capture.py` writes to a `.tmp` file then renames it, so the web app never reads a half-written image.
-- **SSE for live updates.** The dashboard uses Server-Sent Events so it updates instantly when `report.json` changes — no polling.
+- **SSE for live updates.** The dashboard uses Server-Sent Events so it updates instantly when `report.json` changes, with no polling.
 - **Web Push without a push service.** VAPID keys are generated locally; the browser's built-in push infrastructure is used, but no third-party notification service is involved.

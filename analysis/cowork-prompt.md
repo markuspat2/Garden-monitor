@@ -1,4 +1,4 @@
-# Component 2 — Claude Analysis via Cowork / Claude Desktop
+# Component 2: Claude Analysis via Cowork / Claude Desktop
 
 This document contains the Cowork task configuration and the full analysis prompt.
 
@@ -8,8 +8,8 @@ This document contains the Cowork task configuration and the full analysis promp
 
 | Setting | Value |
 |---|---|
-| Task name | `Garden Monitor — Hourly Analysis` |
-| Schedule | Every 1 hour (offset 5 min after capture script fires) |
+| Task name | `Garden Monitor - Analysis` |
+| Schedule | Every 30 minutes (5 minutes after each capture) |
 | Trigger | Scheduled |
 | Input file | `C:\garden\latest.jpg` |
 | Output file | `C:\garden\report.json` |
@@ -49,9 +49,9 @@ TASK:
    - Standing water or flooding
    - Dry or cracked substrate
    - Condensation or moisture on tent walls
-   - Light coverage — are plants reaching toward light (sign of deficiency)
+   - Light coverage: are plants reaching toward light (sign of deficiency)
 
-   FLAGS — raise a flag if you observe any of the following:
+   FLAGS: raise a flag if you observe any of the following:
    - Yellowing leaves (possible nitrogen deficiency or overwatering)
    - Leaf curl or wilt (heat stress, underwatering, or root issues)
    - Brown tips or edges (nutrient burn or low humidity)
@@ -91,7 +91,7 @@ RULES:
 - If the image is too dark or blurry to assess, set overall_status to "warning", 
   image_quality to "poor" or "unusable", and explain in image_notes
 - If no plants are visible, set overall_status to "alert" and flag it
-- Never invent observations — only report what is visible
+- Never invent observations; only report what is visible
 - Keep observations factual, recommendations actionable
 - overall_status should be "alert" if any high severity flag exists,
   "warning" if any medium flag exists, "good" if all clear
@@ -111,7 +111,7 @@ RULES:
   "observations": [
     "Upper canopy is dense and green with visible new growth",
     "Lower leaves on two plants show yellowing starting at tips",
-    "Tent walls show light condensation — humidity may be elevated",
+    "Tent walls show light condensation; humidity may be elevated",
     "Plants appear upright, no wilting visible"
   ],
   "flags": [
@@ -122,9 +122,9 @@ RULES:
     }
   ],
   "recommendations": [
-    "Check nutrient solution EC — may need a top-up",
+    "Check nutrient solution EC; it may need a top-up",
     "Remove yellowing lower leaves to improve airflow",
-    "Monitor humidity — consider running exhaust fan longer"
+    "Monitor humidity; consider running exhaust fan longer"
   ],
   "image_quality": "good",
   "image_notes": ""
@@ -168,7 +168,7 @@ Recommended schedule relative to Component 1 (capture):
 
 | Task | Runs at |
 |---|---|
-| Capture (Component 1) | :00 every hour |
-| Analysis (Component 2) | :05 every hour (5-minute offset) |
+| Capture (Component 1) | :00 and :30 |
+| Analysis (Component 2) | :05 and :35 (5-minute offset) |
 
 This gives the capture script time to finish writing the image before Claude reads it.
