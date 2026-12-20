@@ -1,0 +1,13 @@
+{
+  "domain": "garden_monitor",
+  "name": "Garden Monitor",
+  "codeowners": ["@markuspat2"],
+  "config_flow": true,
+  "dependencies": ["camera", "image"],
+  "documentation": "https://github.com/markuspat2/Garden-monitor",
+  "integration_type": "device",
+  "iot_class": "cloud_polling",
+  "issue_tracker": "https://github.com/markuspat2/Garden-monitor/issues",
+  "requirements": [],
+  "version": "0.1.0"
+}

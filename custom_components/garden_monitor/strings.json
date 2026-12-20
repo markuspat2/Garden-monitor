@@ -1,0 +1,64 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Garden Monitor",
+        "description": "Snapshots a camera on a schedule and asks Claude for a plant health report.",
+        "data": {
+          "api_key": "Anthropic API key",
+          "camera_entity": "Camera",
+          "interval_minutes": "Minutes between checks",
+          "model": "Claude model",
+          "storage_dir": "Folder for photos and reports",
+          "archive": "Keep an archive of every photo and report",
+          "light_entity": "Grow light or light sensor (skip checks while it's off)",
+          "light_threshold": "Light sensor level that counts as on",
+          "sensor_entities": "Sensors to include in the analysis"
+        },
+        "data_description": {
+          "storage_dir": "Use /media/<share name> to save to a NAS share added under Settings > System > Storage."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Update Anthropic API key",
+        "data": {"api_key": "Anthropic API key"}
+      }
+    },
+    "error": {
+      "invalid_auth": "The API key was rejected.",
+      "cannot_connect": "Could not reach the Claude API."
+    },
+    "abort": {
+      "already_configured": "This camera is already set up.",
+      "reauth_successful": "API key updated."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Garden Monitor options",
+        "data": {
+          "interval_minutes": "Minutes between checks",
+          "model": "Claude model",
+          "storage_dir": "Folder for photos and reports",
+          "archive": "Keep an archive of every photo and report",
+          "light_entity": "Grow light or light sensor (skip checks while it's off)",
+          "light_threshold": "Light sensor level that counts as on",
+          "sensor_entities": "Sensors to include in the analysis"
+        }
+      }
+    }
+  },
+  "services": {
+    "analyze_now": {
+      "name": "Analyze now",
+      "description": "Take a snapshot and analyze it right away, even if the grow light is off.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Garden Monitor",
+          "description": "Which Garden Monitor to run. Leave empty to run all."
+        }
+      }
+    }
+  }
+}

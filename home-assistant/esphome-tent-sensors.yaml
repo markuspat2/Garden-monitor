@@ -1,0 +1,42 @@
+# ESPHome starter config for the tent sensor board (ESP32 + SHT40 + float switch + BH1750).
+# Create a new device in the ESPHome add-on, then replace its YAML with this,
+# keeping the api/ota/wifi blocks ESPHome generated for you.
+# Wiring: SHT40 and BH1750 share I2C (SDA GPIO21, SCL GPIO22, 3.3V, GND).
+#         Float switch between GPIO27 and GND.
+
+esphome:
+  name: tent-sensors
+  friendly_name: Tent
+
+esp32:
+  board: esp32dev
+
+logger:
+
+i2c:
+  sda: GPIO21
+  scl: GPIO22
+
+sensor:
+  - platform: sht4x
+    temperature:
+      name: Temperature
+      # Reported in °C; Home Assistant shows it in °F if your system uses imperial units.
+    humidity:
+      name: Humidity
+    update_interval: 60s
+
+  - platform: bh1750
+    name: Light
+    update_interval: 60s
+
+binary_sensor:
+  - platform: gpio
+    name: Reservoir low
+    device_class: problem
+    pin:
+      number: GPIO27
+      mode: INPUT_PULLUP
+    # Flip with "inverted: true" if your float reads backwards.
+    filters:
+      - delayed_on: 10s

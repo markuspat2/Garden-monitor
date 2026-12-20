@@ -1,0 +1,9 @@
+# Test camera for before the real camera arrives.
+# Add this to configuration.yaml, put any garden photo at
+# /media/garden_test/sample.jpg (Media browser > upload, or the Samba add-on),
+# then restart Home Assistant. Pick camera.garden_test_photo when setting up
+# Garden Monitor, and switch to the real camera later in the integration.
+camera:
+  - platform: local_file
+    name: Garden test photo
+    file_path: /media/garden_test/sample.jpg
