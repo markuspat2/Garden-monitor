@@ -1,0 +1,47 @@
+# Example automations for Garden Monitor.
+# Paste into Settings > Automations > (new) > Edit in YAML, one at a time,
+# and replace notify.mobile_app_your_phone with your phone's notify action.
+
+- alias: "Garden: notify on warning or alert"
+  triggers:
+    - trigger: event
+      event_type: garden_monitor_report
+  conditions:
+    - condition: template
+      value_template: "{{ trigger.event.data.overall_status != 'good' }}"
+  actions:
+    - action: notify.mobile_app_your_phone
+      data:
+        title: "Garden {{ trigger.event.data.overall_status | upper }}"
+        message: >-
+          {{ trigger.event.data.summary }}
+          {% if trigger.event.data.recommendations %}
+          Next: {{ trigger.event.data.recommendations[0] }}
+          {% endif %}
+        data:
+          # Shows the analyzed photo in the notification (Companion app).
+          image: /api/image_proxy/image.garden_monitor_latest_capture
+          url: /config/devices/dashboard  # tap to open Home Assistant
+
+- alias: "Garden: humidity high, run the exhaust fan"
+  # Works without waiting for Claude: reacts to the ESP32 sensor directly.
+  triggers:
+    - trigger: numeric_state
+      entity_id: sensor.tent_humidity
+      above: 75
+      for: "00:05:00"
+  actions:
+    - action: switch.turn_on
+      target:
+        entity_id: switch.tent_exhaust_fan
+
+- alias: "Garden: humidity back to normal, stop the fan"
+  triggers:
+    - trigger: numeric_state
+      entity_id: sensor.tent_humidity
+      below: 65
+      for: "00:10:00"
+  actions:
+    - action: switch.turn_off
+      target:
+        entity_id: switch.tent_exhaust_fan

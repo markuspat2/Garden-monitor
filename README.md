@@ -1,6 +1,22 @@
 # Garden Monitor
 
-A fully local, no-cloud DIY garden monitoring system running on a Windows home server.
+## Home Assistant integration (recommended)
+
+`custom_components/garden_monitor` runs the whole loop inside Home Assistant. It snapshots any camera on a schedule while the grow light is on. It sends the photo, your tent sensor readings and recent summaries straight to Claude through the API. Then it turns the report into Home Assistant entities and saves photos and reports to a folder such as a NAS share.
+
+- **Entities:** Status (good, warning or alert, with the full report as attributes), Summary, Flags, Last analyzed, Needs attention, Latest capture image
+- **Action:** `garden_monitor.analyze_now`
+- **Event:** `garden_monitor_report`, for notifications
+- **Install:** with HACS (add this repo as a custom repository), or copy `custom_components/garden_monitor` into `/config/custom_components/`
+- **Try the analysis before you have hardware:** `python tools/try_analysis.py photo.jpg`
+
+See **[docs/home-assistant-plan.md](docs/home-assistant-plan.md)** for the full setup and testing steps. Example automations, a test camera and an ESPHome sensor config are in [`home-assistant/`](home-assistant/).
+
+---
+
+## Original Windows version
+
+Everything below documents the original version: a fully local, no-cloud DIY garden monitoring system running on a Windows home server.
 
 A USB webcam captures your garden on a schedule. Claude analyses each photo and writes a structured health report. A local web app displays the photo, report, and flag badges — and pushes browser notifications to your phone when problems are detected.
 

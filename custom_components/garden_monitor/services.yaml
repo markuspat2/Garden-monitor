@@ -1,0 +1,7 @@
+analyze_now:
+  fields:
+    config_entry_id:
+      required: false
+      selector:
+        config_entry:
+          integration: garden_monitor
